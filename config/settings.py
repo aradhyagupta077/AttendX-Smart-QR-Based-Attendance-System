@@ -22,12 +22,19 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-v-9d44=8@lf$8^9voc1)y7jisuk#r@tlkubl$=lp*h8hv+$5_@'
+SECRET_KEY = os.getenv("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv(
+        "ALLOWED_HOSTS",
+        "127.0.0.1,localhost"
+    ).split(",")
+    if host.strip()
+]
 
 
 # Application definition
@@ -41,6 +48,15 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     "rest_framework",
     "core",
+    "accounts",
+    "organizations",
+    "academics",
+    "admissions",
+    "timetable",
+    "attendance",
+    "classrooms",
+    "reports",
+    "drf_spectacular",
 ]
 
 MIDDLEWARE = [
@@ -127,8 +143,56 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
+if DEBUG:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        }
+    }
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "HOST": os.getenv("EMAIL_HOST", "smtp.gmail.com"),
+            "PORT": int(os.getenv("EMAIL_PORT", "587")),
+            "USERNAME": os.getenv("EMAIL_HOST_USER", ""),
+            "PASSWORD": os.getenv("EMAIL_HOST_PASSWORD", ""),
+            "USE_TLS": True,
+        }
+    }
+
+AUTH_USER_MODEL = "accounts.User"
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+    ),
+}
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+if DEBUG:
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = 0
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+else:
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = (
+    "drf_spectacular.openapi.AutoSchema"
+)
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "AttendX API",
+    "DESCRIPTION": "Smart QR-Based College Attendance System API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
